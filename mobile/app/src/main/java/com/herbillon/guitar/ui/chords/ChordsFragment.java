@@ -54,7 +54,7 @@ public class ChordsFragment extends Fragment implements Observer, Refreshable {
 
         GuitarApp app = (GuitarApp) requireActivity().getApplication();
         guitarAPI = app.guitarAPI;
-        guitarAPI.addObserver(this);
+        guitarAPI.addObserver(GuitarAPI.Resource.CHORDS,this);
         binding.recyclerView.setLayoutManager(new GridLayoutManager(getContext(), 3));
 
         binding.chipGroup.setOnCheckedStateChangeListener((group, checkedIds) -> {
@@ -128,12 +128,13 @@ public class ChordsFragment extends Fragment implements Observer, Refreshable {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
-        guitarAPI.removeObserver(this);
+        guitarAPI.removeObserver(GuitarAPI.Resource.CHORDS, this);
         binding = null;
     }
 
     @Override
     public void onChanged(Object o) {
+        Log.d("Sync", "ChordsFragment onChanged");
         processDatas();
         applyFilters();
     }

@@ -60,7 +60,7 @@ public class MusicsFragment extends Fragment implements Observer, Refreshable {
 
         GuitarApp app = (GuitarApp) requireActivity().getApplication();
         guitarAPI = app.guitarAPI;
-        guitarAPI.addObserver(this);
+        guitarAPI.addObserver(GuitarAPI.Resource.MUSICS, this);
         binding.recyclerView.setLayoutManager(new LinearLayoutManager(getContext()));
         updateLastPlayedHero();
 
@@ -137,7 +137,7 @@ public class MusicsFragment extends Fragment implements Observer, Refreshable {
                     if (tv != null) tv.setTextColor(textColor);
                     if (arrow != null) arrow.setImageTintList(ColorStateList.valueOf(textColor));
                 }
-                onRefresh();
+                loadMusics(false);
             }
 
             public void onNothingSelected(AdapterView<?> p) {
@@ -287,6 +287,25 @@ public class MusicsFragment extends Fragment implements Observer, Refreshable {
         }
     }
 
+    private void loadMusics(boolean force) {
+        int selectedIdFavorite = binding.chipGroupFavorite.getCheckedChipId();
+        int selectedIdRiff = binding.chipGroupRiff.getCheckedChipId();
+        boolean favorite = selectedIdFavorite == binding.chipFavorite.getId();
+        boolean riff = selectedIdRiff == binding.chipRiff.getId();
+        String status = getSpinnerValue(binding.spinnerStatus, MusicConstants.STATUS_VALUES);
+        String difficulty = getSpinnerValue(binding.spinnerDifficulty, MusicConstants.DIFFICULTY_VALUES);
+
+        if (!force && guitarAPI.isMusicsCacheValid(currentSort, favorite, riff, status, difficulty)) {
+            filterMusics(binding.searchBar.searchInput.getText().toString());
+            return;
+        }
+
+        binding.recyclerView.setVisibility(View.GONE);
+        ((MainActivity) requireActivity()).showLoading();
+        if (force) guitarAPI.fetchMusicLastPlayed();
+        guitarAPI.fetchMusics(currentSort, favorite, riff, status, difficulty);
+    }
+
     private void refreshUI(List<Music> musics) {
         if (musics == null) {
             return;
@@ -321,7 +340,7 @@ public class MusicsFragment extends Fragment implements Observer, Refreshable {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
-        guitarAPI.removeObserver(this);
+        guitarAPI.removeObserver(GuitarAPI.Resource.MUSICS, this);
         binding = null;
     }
 
@@ -337,17 +356,7 @@ public class MusicsFragment extends Fragment implements Observer, Refreshable {
 
     @Override
     public void onRefresh() {
-        binding.recyclerView.setVisibility(View.GONE);
-        ((MainActivity) requireActivity()).showLoading();
-
-        int selectedIdFavorite = binding.chipGroupFavorite.getCheckedChipId();
-        int selectedIdRiff = binding.chipGroupRiff.getCheckedChipId();
-        boolean favorite = selectedIdFavorite == binding.chipFavorite.getId();
-        boolean riff = selectedIdRiff == binding.chipRiff.getId();
-        String status = getSpinnerValue(binding.spinnerStatus, MusicConstants.STATUS_VALUES);
-        String difficulty = getSpinnerValue(binding.spinnerDifficulty, MusicConstants.DIFFICULTY_VALUES);
-
-        guitarAPI.fetchMusics(currentSort, favorite, riff, status, difficulty);
+        loadMusics(true);
     }
 
     @Override

@@ -55,14 +55,15 @@ public class TablatureFragment extends AbstractMusicFragment implements Observer
 
         binding.horizontalScrollView.setVisibility(View.GONE);
         ((MainActivity) requireActivity()).showLoading();
-        GuitarAPI.dataTablature = null;
 
         LayerDrawable progressLayers = (LayerDrawable) binding.musicControls.seekBar.getProgressDrawable();
         Drawable progressLayer = progressLayers.findDrawableByLayerId(android.R.id.progress);
         progressLayer.setTint(ContextCompat.getColor(requireContext(), R.color.app_accent_tab));
 
-        guitarAPI.addObserver(this);
-        guitarAPI.fetchTablature(musicId);
+        guitarAPI.addObserver(GuitarAPI.Resource.TABLATURE, this);
+        if (!guitarAPI.isTablatureCached(musicId)) {
+            guitarAPI.fetchTablature(musicId);
+        }
         String now = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(new Date());
         guitarAPI.patchMusic(musicId, "last_played_at", now);
         return view;
@@ -70,31 +71,34 @@ public class TablatureFragment extends AbstractMusicFragment implements Observer
 
     private void processDatas() {
         try {
-            measures = MusicParser.parseMeasures(GuitarAPI.dataTablature);
-            tempo = GuitarAPI.dataTablature.getInt("tempo");
-            String timeSignature = GuitarAPI.dataTablature.getString("time_signature");
-            isRiff = GuitarAPI.dataTablature.getBoolean("riff");
+            JSONObject data = guitarAPI.getTablature(musicId);
+            if (data == null) return;
+            measures = MusicParser.parseMeasures(data);
+            tempo = data.getInt("tempo");
+            String timeSignature = data.getString("time_signature");
+            isRiff = data.getBoolean("riff");
             time1 = Integer.parseInt(timeSignature.split("/")[0]);
             time2 = Integer.parseInt(timeSignature.split("/")[1]);
 
-            JSONObject video = GuitarAPI.dataTablature.optJSONObject("video");
+            JSONObject video = data.optJSONObject("video");
             if (video != null){
                 videoId = video.getString("videoId");
                 startMs = video.getInt("startSec");
             }
 //            videoId = "8Z0vr5nV8Io";
 //            startMs = 14515;
-            GuitarAPI.dataTablature = null;
 
             findRepeatBounds();
 
             Log.d("Tablature", measures.size() + " mesures reçues");
 
             MaterialToolbar toolbar = requireActivity().findViewById(R.id.toolbar);
-            MenuItem tempoItem = toolbar.getMenu().findItem(R.id.action_tempo);
-            if (tempoItem != null && tempoItem.getActionView() != null) {
-                TextView textTempo = tempoItem.getActionView().findViewById(R.id.textTempo);
-                textTempo.setText(tempo + " BPM · " + timeSignature);
+            if (toolbar != null) {
+                MenuItem tempoItem = toolbar.getMenu().findItem(R.id.action_tempo);
+                if (tempoItem != null && tempoItem.getActionView() != null) {
+                    TextView textTempo = tempoItem.getActionView().findViewById(R.id.textTempo);
+                    textTempo.setText(tempo + " BPM · " + timeSignature);
+                }
             }
 
         } catch (JSONException e) {
@@ -154,12 +158,12 @@ public class TablatureFragment extends AbstractMusicFragment implements Observer
 
     @Override
     public void onChanged(Object o) {
-        if (GuitarAPI.dataTablature == null) return;
-        binding.horizontalScrollView.setVisibility(View.GONE);
-        ((MainActivity) requireActivity()).showLoading();
-
-        processDatas();
-        requireActivity().runOnUiThread(() -> {
+        if (!guitarAPI.isTablatureCached(musicId)) return;
+        binding.getRoot().post(() -> {
+            if (binding == null) return;
+            binding.horizontalScrollView.setVisibility(View.GONE);
+            ((MainActivity) requireActivity()).showLoading();
+            processDatas();
             calculateTotalDuration();
             refreshUI();
         });
@@ -168,7 +172,7 @@ public class TablatureFragment extends AbstractMusicFragment implements Observer
     @Override
     public void onDestroyView() {
         super.onDestroyView();
-        guitarAPI.removeObserver(this);
+        guitarAPI.removeObserver(GuitarAPI.Resource.TABLATURE, this);
         binding = null;
     }
 

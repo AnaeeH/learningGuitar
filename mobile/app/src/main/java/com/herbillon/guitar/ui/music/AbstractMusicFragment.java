@@ -94,10 +94,14 @@ public abstract class AbstractMusicFragment extends Fragment {
         currentTempo = tempo;
         setupYoutube();
 
-        getPlaybackCursor().post(() -> {
-            cursorOffsetPx = getScrollView().getWidth() / 3.5f;
-            getPlaybackCursor().setTranslationX(cursorOffsetPx);
-            getSheetView().setStartOffset(cursorOffsetPx);
+        View cursor = getPlaybackCursor();
+        HorizontalScrollView scroll = getScrollView();
+        SheetView sheet = getSheetView();
+
+        cursor.post(() -> {
+            cursorOffsetPx = scroll.getWidth() / 3.5f;
+            cursor.setTranslationX(cursorOffsetPx);
+            sheet.setStartOffset(cursorOffsetPx);
         });
 
         getBtnPlay().setOnClickListener(v -> {

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Guitar</string>
+    <string name="app_name">Répertoire</string>
 
     <string name="search_chord">Rechercher un accord (ex: Cmaj7, Am…)</string>
     <string name="search_scale">Rechercher une gamme (ex: Pentatonique…)</string>

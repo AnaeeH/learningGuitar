@@ -75,7 +75,7 @@ public class ScalesFragment extends Fragment implements Observer, Refreshable {
             @Override
             public void afterTextChanged(Editable s) {}
         });
-        guitarAPI.addObserver(this);
+        guitarAPI.addObserver(GuitarAPI.Resource.SCALES, this);
 
         if (GuitarAPI.dataScales == null) {
             guitarAPI.fetchScales();
@@ -190,7 +190,7 @@ public class ScalesFragment extends Fragment implements Observer, Refreshable {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
-        guitarAPI.removeObserver(this);
+        guitarAPI.removeObserver(GuitarAPI.Resource.SCALES,this);
         binding = null;
     }
 

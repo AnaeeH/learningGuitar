@@ -116,6 +116,7 @@ public class MainActivity extends AppCompatActivity {
                 hideLoading();
                 wakeupContainer.setVisibility(View.GONE);
                 app.guitarAPI.fetchChords();
+                app.guitarAPI.fetchScales();
                 app.guitarAPI.fetchMusics("recent", false, false, null, null);
                 app.guitarAPI.fetchMusicLastPlayed();
             }

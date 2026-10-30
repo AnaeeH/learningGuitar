@@ -2,7 +2,9 @@ package com.herbillon.guitar.network;
 
 import android.content.Context;
 import android.util.Log;
+import android.util.LruCache;
 
+import com.android.volley.DefaultRetryPolicy;
 import com.herbillon.guitar.BuildConfig;
 import com.android.volley.Request;
 import com.android.volley.RequestQueue;
@@ -16,9 +18,11 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Observer;
@@ -29,20 +33,74 @@ public class GuitarAPI {
     public static JSONArray dataChords = null;
     public static JSONArray dataScales = null;
     public static JSONArray dataSongs = null;
-    public static JSONObject dataSong = null;
     public static JSONObject dataSongLastPlayed = null;
-    public static JSONArray dataSongChords = null;
-    public static JSONObject dataTablature = null;
 
-    private static RequestQueue requestQueue;
-    private final MutableLiveData<GuitarAPI> liveData = new MutableLiveData<>();
+    // For Music
+    private final Map<Integer, JSONObject> musicCache = new HashMap<>();
+    private final Map<Integer, JSONArray> musicChordsCache = new HashMap<>();
 
-    public void addObserver(Observer<? super GuitarAPI> observer) {
-        liveData.observeForever(observer);
+    public JSONObject getMusic(int id) {
+        return musicCache.get(id);
     }
 
-    public void removeObserver(Observer<? super GuitarAPI> observer) {
-        liveData.removeObserver(observer);
+    public JSONArray getMusicChords(int id) {
+        return musicChordsCache.get(id);
+    }
+
+    public boolean isMusicCached(int id) {
+        return musicCache.containsKey(id) && musicChordsCache.containsKey(id);
+    }
+
+    public void invalidateMusic(int id) {
+        musicCache.remove(id);
+        musicChordsCache.remove(id);
+    }
+
+    // For tablature
+    private static final int TABLATURE_CACHE_SIZE = 3;
+    private final LruCache<Integer, JSONObject> tablatureCache = new LruCache<>(TABLATURE_CACHE_SIZE);
+
+    public JSONObject getTablature(int id) {
+        return tablatureCache.get(id);
+    }
+
+    public boolean isTablatureCached(int id) {
+        return tablatureCache.get(id) != null;
+    }
+
+    public void invalidateTablature(int id) {
+        tablatureCache.remove(id);
+    }
+
+    // For Musics
+    private String cachedSort;
+    private boolean cachedFavorite;
+    private boolean cachedRiff;
+    private String cachedStatus;
+    private String cachedDifficulty;
+    private boolean musicsStale = true;
+
+    private static RequestQueue requestQueue;
+
+    public enum Resource { CHORDS, SCALES, MUSICS, MUSIC, TABLATURE }
+    private final Map<Resource, MutableLiveData<GuitarAPI>> liveDatas = new EnumMap<>(Resource.class);
+
+    public GuitarAPI() {
+        for (Resource resource : Resource.values()) {
+            liveDatas.put(resource, new MutableLiveData<>());
+        }
+    }
+
+    public void addObserver(Resource resource, Observer<? super GuitarAPI> observer) {
+        liveDatas.get(resource).observeForever(observer);
+    }
+
+    public void removeObserver(Resource resource, Observer<? super GuitarAPI> observer) {
+        liveDatas.get(resource).removeObserver(observer);
+    }
+
+    private void notifyObservers(Resource resource) {
+        liveDatas.get(resource).setValue(this);
     }
 
     public void start(Context context) {
@@ -75,7 +133,7 @@ public class GuitarAPI {
                 response -> {
                     Log.d("GuitarAPI", "datas received : " + response);
                     dataChords = response;
-                    liveData.setValue(this);
+                    notifyObservers(Resource.CHORDS);
                 }, error -> Log.e("GuitarAPI", error.toString())
         ) {
             @Override
@@ -101,7 +159,7 @@ public class GuitarAPI {
                 response -> {
                     Log.d("GuitarAPI", "datas received : " + response);
                     dataScales = response;
-                    liveData.setValue(this);
+                    notifyObservers(Resource.SCALES);
                 }, error -> Log.e("GuitarAPI", error.toString())
         ) {
             @Override
@@ -113,6 +171,17 @@ public class GuitarAPI {
             }
         };
         requestQueue.add(request);
+    }
+
+    public boolean isMusicsCacheValid(String sort, boolean favorite, boolean riff,
+                                      String status, String difficulty) {
+        return dataSongs != null
+                && !musicsStale
+                && Objects.equals(sort, cachedSort)
+                && favorite == cachedFavorite
+                && riff == cachedRiff
+                && Objects.equals(status, cachedStatus)
+                && Objects.equals(difficulty, cachedDifficulty);
     }
 
     /**
@@ -151,7 +220,13 @@ public class GuitarAPI {
                 response -> {
                     Log.d("GuitarAPI", "datas received : " + response);
                     dataSongs = response;
-                    liveData.setValue(this);
+                    cachedSort = sort;
+                    cachedFavorite = favorite;
+                    cachedRiff = riff;
+                    cachedStatus = status;
+                    cachedDifficulty = difficulty;
+                    musicsStale = false;
+                    notifyObservers(Resource.MUSICS);
                 }, error -> Log.e("GuitarAPI", error.toString())
         ) {
             @Override
@@ -174,9 +249,9 @@ public class GuitarAPI {
         JsonObjectRequest request = new JsonObjectRequest(Request.Method.GET,
                 url, null,
                 response -> {
-                    Log.d("GuitarAPI", "datas music : " + response);
+                    Log.d("GuitarAPI", "datas music last play : " + response);
                     dataSongLastPlayed = response;
-                    liveData.setValue(this);
+                    notifyObservers(Resource.MUSICS);
                 }, error -> Log.e("GuitarAPI", error.toString())
         ) {
             @Override
@@ -202,8 +277,8 @@ public class GuitarAPI {
                 url, null,
                 response -> {
                     Log.d("GuitarAPI", "datas music : " + response);
-                    dataSong = response;
-                    liveData.setValue(this);
+                    musicCache.put(id, response);
+                    notifyObservers(Resource.MUSIC);
                 }, error -> Log.e("GuitarAPI", error.toString())
         ) {
             @Override
@@ -229,8 +304,8 @@ public class GuitarAPI {
                 url, null,
                 response -> {
                     Log.d("GuitarAPI", "datas music : " + response);
-                    dataSongChords = response;
-                    liveData.setValue(this);
+                    musicChordsCache.put(id, response);
+                    notifyObservers(Resource.MUSIC);
                 }, error -> Log.e("GuitarAPI", error.toString())
         ) {
             @Override
@@ -256,8 +331,8 @@ public class GuitarAPI {
                 url, null,
                 response -> {
                     Log.d("GuitarAPI", "tablature received : " + response);
-                    dataTablature = response;
-                    liveData.setValue(this);
+                    tablatureCache.put(id, response);
+                    notifyObservers(Resource.TABLATURE);
                 }, error -> Log.e("GuitarAPI", error.toString())
         ) {
             @Override
@@ -268,6 +343,7 @@ public class GuitarAPI {
                 return headers;
             }
         };
+        request.setRetryPolicy(new DefaultRetryPolicy(30000, 0, 1f));
         requestQueue.add(request);
     }
 
@@ -297,8 +373,9 @@ public class GuitarAPI {
                 url, body,
                 response -> {
                     Log.d("GuitarAPI", "datas received : " + response);
+                    invalidateMusic(id);
                     fetchMusics(sort, inFavorite, inRiff, status, difficulty);
-                    liveData.setValue(this);
+                    notifyObservers(Resource.MUSICS);
                 }, error -> {
             if (error.networkResponse != null) {
                 Log.e("GuitarAPI", "Status: " + error.networkResponse.statusCode);
@@ -343,7 +420,8 @@ public class GuitarAPI {
                 response -> {
                     Log.d("GuitarAPI", "datas received : " + response);
                     fetchMusic(id);
-                    liveData.setValue(this);
+                    musicsStale = true;
+                    fetchMusicLastPlayed();
                 }, error -> {
             if (error.networkResponse != null) {
                 Log.e("GuitarAPI", "Status: " + error.networkResponse.statusCode);
