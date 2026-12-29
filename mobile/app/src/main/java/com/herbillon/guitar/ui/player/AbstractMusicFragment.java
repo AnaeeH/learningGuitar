@@ -1,16 +1,11 @@
-package com.herbillon.guitar.ui.music;
+package com.herbillon.guitar.ui.player;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.View;
 import android.view.animation.LinearInterpolator;
-import android.webkit.WebChromeClient;
-import android.webkit.WebSettings;
 import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.HorizontalScrollView;
 import android.widget.SeekBar;
@@ -49,6 +44,9 @@ public abstract class AbstractMusicFragment extends Fragment {
     private boolean isStopping = false;
     private long totalDurationMs = 0;
     private String totalDurationFormatted = "0:00";
+
+    // Audio
+    private YoutubePlayerController player;
 
     // Getter
     protected abstract WebView getYoutubeWebView();
@@ -95,7 +93,7 @@ public abstract class AbstractMusicFragment extends Fragment {
         getSeekBar().setMax(100);
         updateProgress(0f);
         currentTempo = tempo;
-        setupYoutube();
+        player = new YoutubePlayerController(getYoutubeWebView());
 
         View cursor = getPlaybackCursor();
         HorizontalScrollView scroll = getScrollView();
@@ -132,14 +130,6 @@ public abstract class AbstractMusicFragment extends Fragment {
         getSeekBar().setOnSeekBarChangeListener(buildSeekBarListener());
 
         getBtnPlay().setEnabled(totalDurationMs > 0);
-    }
-
-    private void setupYoutube() {
-        WebSettings settings = getYoutubeWebView().getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setMediaPlaybackRequiresUserGesture(false);
-        getYoutubeWebView().setWebChromeClient(new WebChromeClient());
     }
 
     private SeekBar.OnSeekBarChangeListener buildSeekBarListener() {
@@ -232,6 +222,7 @@ public abstract class AbstractMusicFragment extends Fragment {
                     startScroll();
                 } else {
                     isPlaying = false;
+                    pauseYoutube();
                     ((Button) getBtnPlay()).setText("▶");
                 }
             }
@@ -264,36 +255,18 @@ public abstract class AbstractMusicFragment extends Fragment {
     }
 
     protected void loadYoutube() {
-        double startExact = startMs / 1000.0;
-
-        String html = "<html>"
-                + "<head><meta name='referrer' content='strict-origin'></head>"
-                + "<body><iframe id='yt' src='https://www.youtube.com/embed/" + videoId
-                + "?autoplay=0"
-                + "&controls=1&playsinline=1&enablejsapi=1'>"
-                + "</iframe>"
-                + "</body></html>";
-
-        getYoutubeWebView().loadDataWithBaseURL("https://com.herbillon.guitar",
-                html, "text/html", "utf-8", null);
+        player.load(videoId, Math.max(0, startMs) / 1000);
     }
 
     private void playYoutube() {
-        double currentYtTime = startMs / 1000.0 + (scrollPosition / getTotalScrollable()) * (totalDurationMs / 1000.0);
-
-        getYoutubeWebView().evaluateJavascript(
-                "var f = document.querySelector('iframe');" +
-                        "f.contentWindow.postMessage('{\"event\":\"command\",\"func\":\"seekTo\",\"args\":[" + currentYtTime + ", true]}', '*');" +
-                        "f.contentWindow.postMessage('{\"event\":\"command\",\"func\":\"playVideo\",\"args\":\"\"}', '*');",
-                null);
+        double progression = scrollPosition / getTotalScrollable();
+        player.play(startMs / 1000.0 + progression * (totalDurationMs / 1000.0));
     }
 
     private void pauseYoutube() {
-        getYoutubeWebView().evaluateJavascript(
-                "document.querySelector('iframe').contentWindow.postMessage(" +
-                        "'{\"event\":\"command\",\"func\":\"pauseVideo\",\"args\":\"\"}', '*');", null);
+        // stopScroll() can be called before the player exists
+        if (player != null) player.pause();
     }
-
 
     // Riff
     protected void findRepeatBounds() {

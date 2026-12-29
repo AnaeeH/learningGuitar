@@ -1,4 +1,4 @@
-package com.herbillon.guitar.ui.music;
+package com.herbillon.guitar.ui.player;
 
 import android.content.pm.ActivityInfo;
 import android.graphics.drawable.Drawable;
@@ -84,7 +84,7 @@ public class TablatureFragment extends AbstractMusicFragment implements Observer
             JSONObject video = data.optJSONObject("video");
             if (video != null){
                 videoId = video.getString("videoId");
-                startMs = video.getInt("startSec");
+                startMs = (int) Math.round(video.getDouble("startSec") * 1000);
             }
 //            videoId = "8Z0vr5nV8Io";
 //            startMs = 14515;

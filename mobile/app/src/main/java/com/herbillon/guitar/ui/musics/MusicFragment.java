@@ -1,4 +1,4 @@
-package com.herbillon.guitar.ui.music;
+package com.herbillon.guitar.ui.musics;
 
 import android.os.Bundle;
 

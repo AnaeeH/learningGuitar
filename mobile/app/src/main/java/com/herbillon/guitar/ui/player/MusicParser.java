@@ -1,4 +1,4 @@
-package com.herbillon.guitar.ui.music;
+package com.herbillon.guitar.ui.player;
 
 import com.herbillon.guitar.model.Beat;
 import com.herbillon.guitar.model.Measure;
