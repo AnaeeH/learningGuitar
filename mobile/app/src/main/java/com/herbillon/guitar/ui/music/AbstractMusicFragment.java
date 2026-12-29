@@ -89,6 +89,9 @@ public abstract class AbstractMusicFragment extends Fragment {
     }
 
     protected void setupControls() {
+        if (currentTempo <= 0) currentTempo = tempo;
+        calculateTotalDuration();
+
         getSeekBar().setMax(100);
         updateProgress(0f);
         currentTempo = tempo;
@@ -127,6 +130,8 @@ public abstract class AbstractMusicFragment extends Fragment {
         getBtnSpeedUp().setOnClickListener(v -> changeTempo(5));
 
         getSeekBar().setOnSeekBarChangeListener(buildSeekBarListener());
+
+        getBtnPlay().setEnabled(totalDurationMs > 0);
     }
 
     private void setupYoutube() {

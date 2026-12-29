@@ -59,6 +59,7 @@ public class TablatureFragment extends AbstractMusicFragment implements Observer
         LayerDrawable progressLayers = (LayerDrawable) binding.musicControls.seekBar.getProgressDrawable();
         Drawable progressLayer = progressLayers.findDrawableByLayerId(android.R.id.progress);
         progressLayer.setTint(ContextCompat.getColor(requireContext(), R.color.app_accent_tab));
+        getBtnPlay().setEnabled(false);
 
         guitarAPI.addObserver(GuitarAPI.Resource.TABLATURE, this);
         if (!guitarAPI.isTablatureCached(musicId)) {
@@ -164,7 +165,6 @@ public class TablatureFragment extends AbstractMusicFragment implements Observer
             binding.horizontalScrollView.setVisibility(View.GONE);
             ((MainActivity) requireActivity()).showLoading();
             processDatas();
-            calculateTotalDuration();
             refreshUI();
         });
     }
