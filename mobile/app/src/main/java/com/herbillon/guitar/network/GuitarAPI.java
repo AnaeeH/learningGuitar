@@ -5,6 +5,9 @@ import android.util.Log;
 import android.util.LruCache;
 
 import com.android.volley.DefaultRetryPolicy;
+import com.android.volley.NoConnectionError;
+import com.android.volley.TimeoutError;
+import com.android.volley.VolleyError;
 import com.herbillon.guitar.BuildConfig;
 import com.android.volley.Request;
 import com.android.volley.RequestQueue;
@@ -134,7 +137,7 @@ public class GuitarAPI {
                     Log.d("GuitarAPI", "datas received : " + response);
                     dataChords = response;
                     notifyObservers(Resource.CHORDS);
-                }, error -> Log.e("GuitarAPI", error.toString())
+                }, this::handleError
         ) {
             @Override
             public Map<String, String> getHeaders() {
@@ -160,7 +163,7 @@ public class GuitarAPI {
                     Log.d("GuitarAPI", "datas received : " + response);
                     dataScales = response;
                     notifyObservers(Resource.SCALES);
-                }, error -> Log.e("GuitarAPI", error.toString())
+                }, this::handleError
         ) {
             @Override
             public Map<String, String> getHeaders() {
@@ -227,7 +230,7 @@ public class GuitarAPI {
                     cachedDifficulty = difficulty;
                     musicsStale = false;
                     notifyObservers(Resource.MUSICS);
-                }, error -> Log.e("GuitarAPI", error.toString())
+                }, this::handleError
         ) {
             @Override
             public Map<String, String> getHeaders() {
@@ -238,6 +241,12 @@ public class GuitarAPI {
             }
         };
         requestQueue.add(request);
+    }
+
+    public void prefetchTablature(int musicId) {
+        if (!isTablatureCached(musicId)) {
+            fetchTablature(musicId);
+        }
     }
 
     /**
@@ -252,7 +261,12 @@ public class GuitarAPI {
                     Log.d("GuitarAPI", "datas music last play : " + response);
                     dataSongLastPlayed = response;
                     notifyObservers(Resource.MUSICS);
-                }, error -> Log.e("GuitarAPI", error.toString())
+
+                    int lastId = response.optInt("id", -1);
+                    if (lastId != -1) {
+                        prefetchTablature(lastId);
+                    }
+                }, this::handleError
         ) {
             @Override
             public Map<String, String> getHeaders() {
@@ -279,7 +293,7 @@ public class GuitarAPI {
                     Log.d("GuitarAPI", "datas music : " + response);
                     musicCache.put(id, response);
                     notifyObservers(Resource.MUSIC);
-                }, error -> Log.e("GuitarAPI", error.toString())
+                }, this::handleError
         ) {
             @Override
             public Map<String, String> getHeaders() {
@@ -306,7 +320,7 @@ public class GuitarAPI {
                     Log.d("GuitarAPI", "datas music : " + response);
                     musicChordsCache.put(id, response);
                     notifyObservers(Resource.MUSIC);
-                }, error -> Log.e("GuitarAPI", error.toString())
+                }, this::handleError
         ) {
             @Override
             public Map<String, String> getHeaders() {
@@ -333,7 +347,10 @@ public class GuitarAPI {
                     Log.d("GuitarAPI", "tablature received : " + response);
                     tablatureCache.put(id, response);
                     notifyObservers(Resource.TABLATURE);
-                }, error -> Log.e("GuitarAPI", error.toString())
+                }, error -> {
+
+            handleError(error);
+        }
         ) {
             @Override
             public Map<String, String> getHeaders() {
@@ -376,14 +393,7 @@ public class GuitarAPI {
                     invalidateMusic(id);
                     fetchMusics(sort, inFavorite, inRiff, status, difficulty);
                     notifyObservers(Resource.MUSICS);
-                }, error -> {
-            if (error.networkResponse != null) {
-                Log.e("GuitarAPI", "Status: " + error.networkResponse.statusCode);
-                Log.e("GuitarAPI", "Body: " + new String(error.networkResponse.data));
-            } else {
-                Log.e("GuitarAPI", error.toString());
-            }
-        }
+                }, this::handleError
         ) {
             @Override
             public Map<String, String> getHeaders() {
@@ -422,14 +432,7 @@ public class GuitarAPI {
                     fetchMusic(id);
                     musicsStale = true;
                     fetchMusicLastPlayed();
-                }, error -> {
-            if (error.networkResponse != null) {
-                Log.e("GuitarAPI", "Status: " + error.networkResponse.statusCode);
-                Log.e("GuitarAPI", "Body: " + new String(error.networkResponse.data));
-            } else {
-                Log.e("GuitarAPI", error.toString());
-            }
-        }
+                }, this::handleError
         ) {
             @Override
             public Map<String, String> getHeaders() {
@@ -440,5 +443,38 @@ public class GuitarAPI {
             }
         };
         requestQueue.add(request);
+    }
+
+
+    // ------- ERRORS ------- //
+    public interface ErrorListener {
+        void onError(String message);
+    }
+
+    private ErrorListener errorListener;
+
+    public void setErrorListener(ErrorListener listener) {
+        errorListener = listener;
+    }
+
+    private void handleError(VolleyError error) {
+        if (error.networkResponse != null) {
+            Log.e("GuitarAPI", "Status: " + error.networkResponse.statusCode);
+            if (error.networkResponse.data != null) {
+                Log.e("GuitarAPI", "Body: " + new String(error.networkResponse.data));
+            }
+        } else {
+            Log.e("GuitarAPI", error.toString());
+        }
+        if (errorListener != null) {
+            errorListener.onError(getErrorMessage(error));
+        }
+    }
+
+    private String getErrorMessage(VolleyError error) {
+        if (error instanceof NoConnectionError) return "Pas de connexion au serveur";
+        if (error instanceof TimeoutError) return "Le serveur met trop de temps à répondre";
+        if (error.networkResponse != null) return "Erreur serveur (" + error.networkResponse.statusCode + ")";
+        return "Une erreur est survenue";
     }
 }
