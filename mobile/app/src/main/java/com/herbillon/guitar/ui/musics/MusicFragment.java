@@ -1,26 +1,24 @@
 package com.herbillon.guitar.ui.musics;
 
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.SeekBar;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Observer;
 import androidx.navigation.Navigation;
 
-import android.util.Log;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.view.ViewGroup;
-import android.widget.ImageView;
-import android.widget.TextView;
-import android.widget.SeekBar;
-
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
-
-import com.herbillon.guitar.R;
 import com.herbillon.guitar.GuitarApp;
 import com.herbillon.guitar.MainActivity;
+import com.herbillon.guitar.R;
 import com.herbillon.guitar.Refreshable;
 import com.herbillon.guitar.databinding.FragmentMusicBinding;
 import com.herbillon.guitar.model.Chord;
@@ -28,208 +26,162 @@ import com.herbillon.guitar.model.Music;
 import com.herbillon.guitar.network.GuitarAPI;
 import com.herbillon.guitar.ui.chords.ChordParser;
 import com.herbillon.guitar.ui.chords.ChordZoomDialog;
+import com.herbillon.guitar.ui.player.YoutubePlayerController;
 import com.herbillon.guitar.utils.MusicConstants;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.Locale;
 
 public class MusicFragment extends Fragment implements Observer, Refreshable {
 
     private FragmentMusicBinding binding;
-    private final HashMap<String, View> composants = new HashMap<>();
     private GuitarAPI guitarAPI;
     private Music music;
     private int musicId;
-    private String[] musicChords;
-    private final Map<String, Chord> chordsByName = new HashMap<>();
+    private String[] musicChords = new String[0];
 
+    // YouTube player
+    private YoutubePlayerController player;
+    private String videoId;
+    private String loadedVideoId;
+    private double videoStartSeconds;
+    private boolean isListening;
+    private boolean hasStarted;
+    private final Handler timerHandler = new Handler(Looper.getMainLooper());
+    private int elapsedSeconds;
+
+    @Override
     public View onCreateView(@NonNull LayoutInflater inflater,
                              ViewGroup container, Bundle savedInstanceState) {
         binding = FragmentMusicBinding.inflate(inflater, container, false);
-        View view = binding.getRoot();
-
         binding.scrollContent.setVisibility(View.GONE);
         ((MainActivity) requireActivity()).showLoading();
 
-        composants.put("iconFavorite", binding.iconFavorite);
-        composants.put("textFavorite", binding.textFavorite);
-        composants.put("iconRiff", binding.iconRiff);
-        composants.put("textRiff", binding.textRiff);
-        composants.put("BPM", binding.textBpm);
-        composants.put("comment", binding.textComment);
-        composants.put("titleChords", binding.titleChords);
-        composants.put("textChords", binding.chipGroupChords);
+        guitarAPI = ((GuitarApp) requireActivity().getApplication()).guitarAPI;
+        musicId = requireArguments().getInt("musicId");
 
-        GuitarApp app = (GuitarApp) requireActivity().getApplication();
-        guitarAPI = app.guitarAPI;
+        player = new YoutubePlayerController(binding.youtubeWebView);
+        loadedVideoId = null;
+        isListening = false;
+        hasStarted = false;
+        elapsedSeconds = 0;
 
-        musicId = (int) getArguments().get("musicId");
-        Log.d("MusicFragment", "fetching " + musicId);
+        binding.btnListen.setOnClickListener(v -> toggleListening());
+        binding.btnRestart.setOnClickListener(v -> restart());
+        binding.btnTablature.setOnClickListener(this::openTablature);
+
         if (!guitarAPI.isMusicCached(musicId)) {
             guitarAPI.fetchMusic(musicId);
             guitarAPI.fetchMusicChords(musicId);
         }
-
-        binding.btnTablature.setOnClickListener(v -> {
-            if (music == null) return;
-            Bundle args = new Bundle();
-            args.putInt("musicId", musicId);
-            args.putString("musicTitle", music.getTitle());
-            args.putString("musicArtist", music.getArtist());
-            Navigation.findNavController(v)
-                    .navigate(com.herbillon.guitar.R.id.actionMusicFragToTablatureFrag, args);
-        });
-
         if (GuitarAPI.dataChords == null) {
             guitarAPI.fetchChords();
         }
-
         guitarAPI.addObserver(GuitarAPI.Resource.MUSIC, this);
-        return view;
+
+        return binding.getRoot();
     }
 
-    private void setupDifficultyChips(ChipGroup chipGroup, String currentValue) {
-
-        Map<Integer, String> mapping = new HashMap<>();
-        for (String[] entry : MusicConstants.DIFFICULTY_VALUES) {
-            if (!entry[0].isEmpty()) {
-                Chip chip = (Chip) LayoutInflater.from(requireContext())
-                        .inflate(R.layout.item_chip_filter, chipGroup, false);
-                chip.setText(entry[1]);
-                chip.setTag(entry[0]);
-                chip.setCheckable(true);
-                chip.setId(View.generateViewId());
-                chipGroup.addView(chip);
-                mapping.put(chip.getId(), entry[0]);
-
-                if (entry[0].equals(currentValue)) {
-                    chip.setChecked(true);
-                }
-            }
-        }
-
-        chipGroup.setOnCheckedStateChangeListener((group, checkedIds) -> {
-            if (checkedIds.isEmpty()) return;
-            Chip selectedChip = chipGroup.findViewById(checkedIds.get(0));
-            if (selectedChip == null) return;
-
-            String selectedValue = (String) selectedChip.getTag();
-            guitarAPI.patchMusic(musicId, "difficulty", selectedValue);
-        });
+    private void openTablature(View view) {
+        if (music == null) return;
+        Bundle args = new Bundle();
+        args.putInt("musicId", musicId);
+        args.putString("musicTitle", music.getTitle());
+        args.putString("musicArtist", music.getArtist());
+        Navigation.findNavController(view).navigate(R.id.actionMusicFragToTablatureFrag, args);
     }
 
     private void processDatas() {
-        JSONObject datas = guitarAPI.getMusic(musicId);
-        JSONArray datasChords = guitarAPI.getMusicChords(musicId);
-        if (datas == null) return;
+        JSONObject data = guitarAPI.getMusic(musicId);
+        if (data == null) return;
 
-        Log.d("MusicFragment", "fetching " + datas);
         try {
             music = new Music(
                     musicId,
-                    datas.getString("title"),
-                    datas.getString("artist"),
-                    datas.getBoolean("favorite"),
-                    datas.getString("difficulty"),
-                    datas.getInt("progress"),
-                    datas.getInt("tempo"),
-                    datas.getString("time_signature"),
-                    datas.optString("comment", null),
-                    datas.getBoolean("riff")
+                    data.getString("title"),
+                    data.getString("artist"),
+                    data.getBoolean("favorite"),
+                    data.getString("difficulty"),
+                    data.getInt("progress"),
+                    data.getInt("tempo"),
+                    data.getString("time_signature"),
+                    data.optString("comment", null),
+                    data.getBoolean("riff")
             );
 
+            JSONArray chords = guitarAPI.getMusicChords(musicId);
+            musicChords = new String[chords == null ? 0 : chords.length()];
+            for (int i = 0; i < musicChords.length; i++) {
+                musicChords[i] = chords.getString(i);
+            }
         } catch (JSONException e) {
             e.printStackTrace();
         }
 
-        if (datasChords == null) {
-            musicChords = new String[0];
-        } else {
-            musicChords = new String[datasChords.length()];
-            try {
-                for (int i = 0; i < datasChords.length(); i++) {
-                    musicChords[i] = datasChords.getString(i);
-                }
-            } catch (JSONException e) {
-                e.printStackTrace();
-                musicChords = new String[0];
+        JSONObject video = data.optJSONObject("video");
+        videoId = video == null ? null : video.optString("videoId", null);
+        videoStartSeconds = video == null ? 0 : video.optDouble("startSec", 0);
+    }
+
+    private void refreshUI() {
+        ((MainActivity) requireActivity()).hideLoading();
+        binding.scrollContent.setVisibility(View.VISIBLE);
+
+        binding.textBpm.setText(music.getTempo() + " BPM · " + music.getTimeSignature());
+        binding.iconFavorite.setVisibility(visibleIf(music.getFavorite()));
+        binding.textFavorite.setVisibility(visibleIf(music.getFavorite()));
+        binding.iconRiff.setVisibility(visibleIf(music.getRiff()));
+        binding.textRiff.setVisibility(visibleIf(music.getRiff()));
+
+        setupComment();
+        setupChords();
+        setupProgress();
+        setupDifficultyChips();
+        setupPlayer();
+    }
+
+    private int visibleIf(boolean condition) {
+        return condition ? View.VISIBLE : View.INVISIBLE;
+    }
+
+    private void setupComment() {
+        binding.textComment.setText(music.getComment() == null ? "" : music.getComment());
+        binding.textComment.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus) return;
+            String newComment = binding.textComment.getText().toString().trim();
+            if (!newComment.equals(music.getComment())) {
+                guitarAPI.patchMusic(musicId, "comment", newComment);
+            }
+        });
+    }
+
+    private void setupChords() {
+        int visibility = musicChords.length == 0 ? View.GONE : View.VISIBLE;
+        binding.titleChords.setVisibility(visibility);
+        binding.chipGroupChords.setVisibility(visibility);
+        binding.chipGroupChords.removeAllViews();
+
+        for (String chordName : musicChords) {
+            Chip chip = createChip(binding.chipGroupChords, chordName);
+            chip.setCheckable(false);
+            chip.setOnClickListener(v -> showChord(chordName));
+            binding.chipGroupChords.addView(chip);
+        }
+    }
+
+    private void showChord(String chordName) {
+        for (Chord chord : ChordParser.parseChords(GuitarAPI.dataChords)) {
+            if (chord.getName().equals(chordName)) {
+                ChordZoomDialog.show(requireContext(), chord);
+                return;
             }
         }
     }
 
-    private void refreshUI() {
-        if (music == null) {
-            return;
-        }
-        ((MainActivity) requireActivity()).hideLoading();
-        binding.scrollContent.setVisibility(View.VISIBLE);
-
-        ((TextView) composants.get("BPM")).setText(music.getTempo() + " BPM · " + music.getTimeSignature());
-        if (music.getComment() != null) {
-            ((TextView) composants.get("comment")).setText("" + music.getComment());
-        } else {
-            ((TextView) composants.get("comment")).setText("");
-        }
-
-        binding.textComment.setOnFocusChangeListener((v, hasFocus) -> {
-            if (!hasFocus) {
-                String newComment = binding.textComment.getText().toString().trim();
-                if (!newComment.equals(music.getComment())) {
-                    guitarAPI.patchMusic(musicId, "comment", newComment);
-                }
-            }
-        });
-
-        if (music.getFavorite()) {
-            ((ImageView) composants.get("iconFavorite")).setVisibility(View.VISIBLE);
-            ((TextView) composants.get("textFavorite")).setVisibility(View.VISIBLE);
-        } else {
-            ((ImageView) composants.get("iconFavorite")).setVisibility(View.INVISIBLE);
-            ((TextView) composants.get("textFavorite")).setVisibility(View.INVISIBLE);
-        }
-
-        if (music.getRiff()) {
-            ((ImageView) composants.get("iconRiff")).setVisibility(View.VISIBLE);
-            ((TextView) composants.get("textRiff")).setVisibility(View.VISIBLE);
-        } else {
-            ((ImageView) composants.get("iconRiff")).setVisibility(View.INVISIBLE);
-            ((TextView) composants.get("textRiff")).setVisibility(View.INVISIBLE);
-        }
-
-        if (musicChords == null || musicChords.length == 0) {
-            ((TextView) composants.get("titleChords")).setVisibility(View.GONE);
-            ((ChipGroup) composants.get("textChords")).setVisibility(View.GONE);
-        } else {
-            ((TextView) composants.get("titleChords")).setVisibility(View.VISIBLE);
-            ((ChipGroup) composants.get("textChords")).setVisibility(View.VISIBLE);
-            binding.chipGroupChords.removeAllViews();
-
-            Log.d("ChordZoom", "dataChords null? " + (GuitarAPI.dataChords == null)
-                    + " | parsed: " + ChordParser.parseChords(GuitarAPI.dataChords).size());
-
-            List<Chord> allChords = ChordParser.parseChords(GuitarAPI.dataChords);
-            for (String chordName : musicChords) {
-                Chip chip = (Chip) LayoutInflater.from(requireContext())
-                        .inflate(R.layout.item_chip_filter, binding.chipGroupChords, false);
-                chip.setText(chordName);
-                chip.setCheckable(false);
-                chip.setOnClickListener(v -> {
-                    for (Chord c : allChords) {
-                        if (c.getName().equals(chordName)) {
-                            ChordZoomDialog.show(requireContext(), c);
-                            break;
-                        }
-                    }
-                });
-                binding.chipGroupChords.addView(chip);
-            }
-        }
-
+    private void setupProgress() {
         binding.seekBarProgress.setProgress(music.getProgress());
         binding.textProgress.setText(music.getProgress() + "%");
         binding.seekBarProgress.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -244,19 +196,105 @@ public class MusicFragment extends Fragment implements Observer, Refreshable {
 
             @Override
             public void onStopTrackingTouch(SeekBar seekBar) {
-                int newProgress = seekBar.getProgress();
-                if (newProgress != music.getProgress()) {
-                    guitarAPI.patchMusic(musicId, "progress", newProgress);
+                if (seekBar.getProgress() != music.getProgress()) {
+                    guitarAPI.patchMusic(musicId, "progress", seekBar.getProgress());
                 }
             }
         });
     }
 
-    @Override
-    public void onDestroyView() {
-        super.onDestroyView();
-        guitarAPI.removeObserver(GuitarAPI.Resource.MUSIC, this);
-        binding = null;
+    private void setupDifficultyChips() {
+        ChipGroup chipGroup = binding.chipGroupDifficulty;
+        chipGroup.setOnCheckedStateChangeListener(null);
+        chipGroup.removeAllViews();
+
+        for (String[] entry : MusicConstants.DIFFICULTY_VALUES) {
+            if (entry[0].isEmpty()) continue;
+            Chip chip = createChip(chipGroup, entry[1]);
+            chip.setTag(entry[0]);
+            chip.setCheckable(true);
+            chip.setId(View.generateViewId());
+            chipGroup.addView(chip);
+            chip.setChecked(entry[0].equals(music.getDifficulty()));
+        }
+
+        chipGroup.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            if (checkedIds.isEmpty()) return;
+            Chip selected = group.findViewById(checkedIds.get(0));
+            if (selected != null) {
+                guitarAPI.patchMusic(musicId, "difficulty", (String) selected.getTag());
+            }
+        });
+    }
+
+    private Chip createChip(ChipGroup parent, String text) {
+        Chip chip = (Chip) LayoutInflater.from(requireContext())
+                .inflate(R.layout.item_chip_filter, parent, false);
+        chip.setText(text);
+        return chip;
+    }
+
+    private void setupPlayer() {
+        binding.listenControls.setVisibility(videoId == null ? View.GONE : View.VISIBLE);
+
+        if (videoId != null && !videoId.equals(loadedVideoId)) {
+            loadedVideoId = videoId;
+            player.load(videoId, (int) videoStartSeconds);
+        }
+    }
+
+    private final Runnable timerTick = new Runnable() {
+        @Override
+        public void run() {
+            elapsedSeconds++;
+            updateTime();
+            timerHandler.postDelayed(this, 1000);
+        }
+    };
+
+    private void toggleListening() {
+        if (isListening) {
+            player.pause();
+        } else if (hasStarted) {
+            player.resume();
+        } else {
+            player.play(videoStartSeconds);
+            hasStarted = true;
+        }
+        setListening(!isListening);
+    }
+
+    private void restart() {
+        elapsedSeconds = 0;
+        if (isListening) {
+            player.play(videoStartSeconds);
+            timerHandler.removeCallbacks(timerTick);
+            timerHandler.postDelayed(timerTick, 1000);
+        } else {
+            hasStarted = false;
+        }
+        updateTime();
+    }
+
+    private void setListening(boolean listening) {
+        if (listening) {
+            timerHandler.postDelayed(timerTick, 1000);
+            binding.waveView.start();
+        } else {
+            timerHandler.removeCallbacks(timerTick);
+            binding.waveView.stop();
+        }
+        isListening = listening;
+
+        binding.textListenTitle.setVisibility(listening ? View.GONE : View.VISIBLE);
+        binding.waveView.setVisibility(listening ? View.VISIBLE : View.GONE);
+        binding.btnListen.setIconResource(listening ? R.drawable.ic_pause : R.drawable.ic_play);
+        binding.btnListen.setContentDescription(listening ? "Pause" : "Écouter");
+    }
+
+    private void updateTime() {
+        binding.textListenTime.setText(
+                String.format("%d:%02d", elapsedSeconds / 60, elapsedSeconds % 60));
     }
 
     @Override
@@ -264,14 +302,8 @@ public class MusicFragment extends Fragment implements Observer, Refreshable {
         if (binding == null || !guitarAPI.isMusicCached(musicId)) return;
         binding.getRoot().post(() -> {
             if (binding == null) return;
-
             processDatas();
-            if (music == null) return;
-            refreshUI();
-
-            binding.chipGroupDifficulty.setOnCheckedStateChangeListener(null);
-            binding.chipGroupDifficulty.removeAllViews();
-            setupDifficultyChips(binding.chipGroupDifficulty, music.getDifficulty());
+            if (music != null) refreshUI();
         });
     }
 
@@ -282,5 +314,18 @@ public class MusicFragment extends Fragment implements Observer, Refreshable {
         guitarAPI.invalidateMusic(musicId);
         guitarAPI.fetchMusic(musicId);
         guitarAPI.fetchMusicChords(musicId);
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (isListening) toggleListening();
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        guitarAPI.removeObserver(GuitarAPI.Resource.MUSIC, this);
+        binding = null;
     }
 }
