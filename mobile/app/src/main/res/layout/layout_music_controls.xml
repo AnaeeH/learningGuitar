@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
@@ -7,32 +8,50 @@
     android:background="@color/app_surface"
     android:gravity="center_vertical">
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnSkipBack"
+        style="?attr/borderlessButtonStyle"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:text="⏮"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="Précédent"
-        android:padding="6dp" />
+        android:contentDescription="Reculer de 10 secondes"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:minWidth="0dp"
+        android:padding="0dp"
+        app:icon="@drawable/ic_skip_backward"
+        app:iconGravity="textStart"
+        app:iconPadding="0dp"
+        app:iconTint="@color/app_text_primary" />
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnPlay"
+        style="?attr/borderlessButtonStyle"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:text="▶"
-        android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="Lire"
-        android:padding="6dp" />
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:minWidth="0dp"
+        android:padding="0dp"
+        app:icon="@drawable/ic_play"
+        app:iconGravity="textStart"
+        app:iconPadding="0dp"
+        app:iconTint="@color/app_text_primary" />
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnSkipForward"
+        style="?attr/borderlessButtonStyle"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:text="⏭"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="Suivant"
-        android:padding="6dp" />
+        android:contentDescription="Avancer de 10 secondes"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:minWidth="0dp"
+        android:padding="0dp"
+        app:icon="@drawable/ic_skip_forward"
+        app:iconGravity="textStart"
+        app:iconPadding="0dp"
+        app:iconTint="@color/app_text_primary" />
 
     <SeekBar
         android:id="@+id/seekBar"

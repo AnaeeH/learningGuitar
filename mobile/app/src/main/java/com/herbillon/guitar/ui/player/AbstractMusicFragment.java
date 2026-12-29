@@ -13,6 +13,8 @@ import android.widget.TextView;
 
 import androidx.fragment.app.Fragment;
 
+import com.google.android.material.button.MaterialButton;
+import com.herbillon.guitar.R;
 import com.herbillon.guitar.model.Measure;
 
 import java.util.ArrayList;
@@ -108,7 +110,7 @@ public abstract class AbstractMusicFragment extends Fragment {
         getBtnPlay().setOnClickListener(v -> {
             if (isPlaying) {
                 stopScroll();
-                ((Button) getBtnPlay()).setText("▶");
+                setPlayIcon(false);
             } else {
                 // Restart from the beginning
                 if (!isRiff && scrollPosition >= getTotalScrollable()) {
@@ -117,7 +119,7 @@ public abstract class AbstractMusicFragment extends Fragment {
                     updateProgress(0f);
                 }
                 startScroll();
-                ((Button) getBtnPlay()).setText("⏸");
+                setPlayIcon(true);
             }
         });
 
@@ -146,7 +148,7 @@ public abstract class AbstractMusicFragment extends Fragment {
             @Override
             public void onStartTrackingTouch(SeekBar seekBar) {
                 stopScroll();
-                ((Button) getBtnPlay()).setText("▶");
+                setPlayIcon(false);
             }
 
             @Override
@@ -223,7 +225,7 @@ public abstract class AbstractMusicFragment extends Fragment {
                 } else {
                     isPlaying = false;
                     pauseYoutube();
-                    ((Button) getBtnPlay()).setText("▶");
+                    setPlayIcon(false);
                 }
             }
         });
@@ -231,11 +233,10 @@ public abstract class AbstractMusicFragment extends Fragment {
         scrollAnimator.start();
         isPlaying = true;
         playYoutube();
+    }
 
-//        long measureDurationMs = (long) (time1 * (60.0 / currentTempo) * 1000);
-//        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-//            if (isPlaying) playYoutube();
-//        }, measureDurationMs);
+    private void setPlayIcon(boolean playing) {
+        ((MaterialButton) getBtnPlay()).setIconResource(playing ? R.drawable.ic_pause : R.drawable.ic_play);
     }
 
     protected void stopScroll() {

@@ -46,4 +46,8 @@ public class YoutubePlayerController {
                 + "'{\"event\":\"command\",\"func\":\"" + function + "\",\"args\":[" + args + "]}', '*');";
         webView.evaluateJavascript(js, null);
     }
+
+    public void resume() {
+        sendCommand("playVideo", "");
+    }
 }
