@@ -95,9 +95,9 @@ class SeedChordsCommand extends Command
             // B 
             [
                 'name' => 'B', 'note' => 'B', 'isMajor' => true,
-                'muted' => [],
-                'barre' => ['fret' => 1, 'from' => 1, 'to' => 6],
-                'positions' => [[4, 3], [3, 3], [2, 3]],
+                'muted' => [6],
+                'barre' => ['fret' => 2, 'from' => 1, 'to' => 5],
+                'positions' => [[4, 4], [3, 4], [2, 4]],
             ],
 
             // C 
@@ -142,6 +142,14 @@ class SeedChordsCommand extends Command
                 'muted' => [6],
                 'positions' => [[4, 2], [3, 2], [2, 1]],
             ],
+            
+            // Bm 
+            [
+                'name' => 'Bm', 'note' => 'B', 'isMajor' => false,
+                'muted' => [6],
+                'barre' => ['fret' => 2, 'from' => 1, 'to' => 5],
+                'positions' => [[4, 4], [3, 4], [2, 3]],
+            ],
 
             // Dm
             [
@@ -155,6 +163,28 @@ class SeedChordsCommand extends Command
                 'name' => 'Em', 'note' => 'E', 'isMajor' => false,
                 'muted' => [],
                 'positions' => [[5, 2], [4, 2]],
+            ],
+            
+            // E4, i.e. Esus4 
+            [
+                'name' => 'E4', 'note' => 'E', 'isMajor' => true,
+                'muted' => [],
+                'positions' => [[5, 2], [4, 2], [3, 2]],
+            ],
+
+            // Am6 
+            [
+                'name' => 'Am6', 'note' => 'A', 'isMajor' => false,
+                'muted' => [6],
+                'positions' => [[4, 2], [3, 2], [2, 1], [1, 2]],
+            ],
+
+            // Bm7 
+            [
+                'name' => 'Bm7', 'note' => 'B', 'isMajor' => false,
+                'muted' => [6],
+                'barre' => ['fret' => 2, 'from' => 1, 'to' => 5],
+                'positions' => [[4, 4], [2, 3]],
             ],
 
             // Fmaj7

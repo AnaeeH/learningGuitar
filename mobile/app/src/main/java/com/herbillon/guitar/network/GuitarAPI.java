@@ -110,6 +110,11 @@ public class GuitarAPI {
         requestQueue = Volley.newRequestQueue(context);
     }
 
+    private <T> void enqueue(Request<T> request) {
+        request.setRetryPolicy(new DefaultRetryPolicy(30000, 1, 1f));
+        requestQueue.add(request);
+    }
+
     /**
      * Ping Render every 13 minutes to prevent it from going into sleep mode
      */
@@ -121,7 +126,7 @@ public class GuitarAPI {
                 response -> Log.d("GuitarAPI", "ping ok"),
                 error -> Log.e("GuitarAPI", "ping failed: " + error.toString())
         );
-        requestQueue.add(request);
+        enqueue(request);
     }
 
     /**
@@ -147,7 +152,7 @@ public class GuitarAPI {
                 return headers;
             }
         };
-        requestQueue.add(request);
+        enqueue(request);
     }
 
     /**
@@ -173,7 +178,7 @@ public class GuitarAPI {
                 return headers;
             }
         };
-        requestQueue.add(request);
+        enqueue(request);
     }
 
     public boolean isMusicsCacheValid(String sort, boolean favorite, boolean riff,
@@ -240,7 +245,7 @@ public class GuitarAPI {
                 return headers;
             }
         };
-        requestQueue.add(request);
+        enqueue(request);
     }
 
     public void prefetchTablature(int musicId) {
@@ -276,7 +281,7 @@ public class GuitarAPI {
                 return headers;
             }
         };
-        requestQueue.add(request);
+        enqueue(request);
     }
 
     /**
@@ -303,7 +308,7 @@ public class GuitarAPI {
                 return headers;
             }
         };
-        requestQueue.add(request);
+        enqueue(request);
     }
 
     /**
@@ -330,7 +335,7 @@ public class GuitarAPI {
                 return headers;
             }
         };
-        requestQueue.add(request);
+        enqueue(request);
     }
 
     /**
@@ -361,7 +366,7 @@ public class GuitarAPI {
             }
         };
         request.setRetryPolicy(new DefaultRetryPolicy(30000, 0, 1f));
-        requestQueue.add(request);
+        enqueue(request);
     }
 
     /**
@@ -403,7 +408,7 @@ public class GuitarAPI {
                 return headers;
             }
         };
-        requestQueue.add(request);
+        enqueue(request);
     }
 
     /**
@@ -442,7 +447,7 @@ public class GuitarAPI {
                 return headers;
             }
         };
-        requestQueue.add(request);
+        enqueue(request);
     }
 
 
