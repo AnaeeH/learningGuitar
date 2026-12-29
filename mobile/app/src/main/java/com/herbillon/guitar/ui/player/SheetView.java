@@ -1,4 +1,4 @@
-package com.herbillon.guitar.ui.music;
+package com.herbillon.guitar.ui.player;
 
 import android.content.Context;
 import android.graphics.Canvas;

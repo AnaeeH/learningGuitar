@@ -19,6 +19,7 @@ import java.util.Locale;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
+import com.google.android.material.snackbar.Snackbar;
 import com.herbillon.guitar.utils.KeepAliveScheduler;
 
 public class MainActivity extends AppCompatActivity {
@@ -94,6 +95,11 @@ public class MainActivity extends AppCompatActivity {
             app.guitarAPI.fetchMusics("recent", false, false, null, null);
             app.guitarAPI.fetchMusicLastPlayed();
         }
+
+        app.guitarAPI.setErrorListener(message -> {
+            hideLoading(); // otherwise the spinner keeps turning forever
+            Snackbar.make(findViewById(android.R.id.content), message, Snackbar.LENGTH_LONG).show();
+        });
     }
 
     private void startWakeupCountdown(GuitarApp app) {
@@ -116,6 +122,7 @@ public class MainActivity extends AppCompatActivity {
                 hideLoading();
                 wakeupContainer.setVisibility(View.GONE);
                 app.guitarAPI.fetchChords();
+                app.guitarAPI.fetchScales();
                 app.guitarAPI.fetchMusics("recent", false, false, null, null);
                 app.guitarAPI.fetchMusicLastPlayed();
             }

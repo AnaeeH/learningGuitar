@@ -1,4 +1,4 @@
-package com.herbillon.guitar.ui.music;
+package com.herbillon.guitar.ui.musics;
 
 import android.os.Bundle;
 
@@ -55,7 +55,6 @@ public class MusicFragment extends Fragment implements Observer, Refreshable {
 
         binding.scrollContent.setVisibility(View.GONE);
         ((MainActivity) requireActivity()).showLoading();
-        GuitarAPI.dataSong = null;
 
         composants.put("iconFavorite", binding.iconFavorite);
         composants.put("textFavorite", binding.textFavorite);
@@ -68,14 +67,13 @@ public class MusicFragment extends Fragment implements Observer, Refreshable {
 
         GuitarApp app = (GuitarApp) requireActivity().getApplication();
         guitarAPI = app.guitarAPI;
-        guitarAPI.addObserver(this);
 
         musicId = (int) getArguments().get("musicId");
-        Log.d("MusicFragment", "re " + getArguments().get("musicId"));
         Log.d("MusicFragment", "fetching " + musicId);
-        GuitarAPI.dataSong = null;
-        guitarAPI.fetchMusic(musicId);
-        guitarAPI.fetchMusicChords(musicId);
+        if (!guitarAPI.isMusicCached(musicId)) {
+            guitarAPI.fetchMusic(musicId);
+            guitarAPI.fetchMusicChords(musicId);
+        }
 
         binding.btnTablature.setOnClickListener(v -> {
             if (music == null) return;
@@ -90,6 +88,8 @@ public class MusicFragment extends Fragment implements Observer, Refreshable {
         if (GuitarAPI.dataChords == null) {
             guitarAPI.fetchChords();
         }
+
+        guitarAPI.addObserver(GuitarAPI.Resource.MUSIC, this);
         return view;
     }
 
@@ -124,8 +124,8 @@ public class MusicFragment extends Fragment implements Observer, Refreshable {
     }
 
     private void processDatas() {
-        JSONObject datas = GuitarAPI.dataSong;
-        JSONArray datasChords = GuitarAPI.dataSongChords;
+        JSONObject datas = guitarAPI.getMusic(musicId);
+        JSONArray datasChords = guitarAPI.getMusicChords(musicId);
         if (datas == null) return;
 
         Log.d("MusicFragment", "fetching " + datas);
@@ -160,9 +160,6 @@ public class MusicFragment extends Fragment implements Observer, Refreshable {
                 musicChords = new String[0];
             }
         }
-
-        GuitarAPI.dataSong = null;
-        GuitarAPI.dataSongChords = null;
     }
 
     private void refreshUI() {
@@ -258,30 +255,31 @@ public class MusicFragment extends Fragment implements Observer, Refreshable {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
-        guitarAPI.removeObserver(this);
+        guitarAPI.removeObserver(GuitarAPI.Resource.MUSIC, this);
         binding = null;
     }
 
     @Override
     public void onChanged(Object o) {
-        Log.d("MusicFragment", "onChanged called, dataSong=" + GuitarAPI.dataSong);
-        Log.d("MusicFragment", "onChanged called, dataTablature=" + GuitarAPI.dataTablature);
-        if (GuitarAPI.dataSong == null || GuitarAPI.dataSongChords == null) return;
+        if (binding == null || !guitarAPI.isMusicCached(musicId)) return;
+        binding.getRoot().post(() -> {
+            if (binding == null) return;
 
-        binding.scrollContent.setVisibility(View.GONE);
-        ((MainActivity) requireActivity()).showLoading();
-        processDatas();
-        refreshUI();
+            processDatas();
+            if (music == null) return;
+            refreshUI();
 
-        binding.chipGroupDifficulty.setOnCheckedStateChangeListener(null);
-        binding.chipGroupDifficulty.removeAllViews();
-        setupDifficultyChips(binding.chipGroupDifficulty, music.getDifficulty());
+            binding.chipGroupDifficulty.setOnCheckedStateChangeListener(null);
+            binding.chipGroupDifficulty.removeAllViews();
+            setupDifficultyChips(binding.chipGroupDifficulty, music.getDifficulty());
+        });
     }
 
     @Override
     public void onRefresh() {
         binding.scrollContent.setVisibility(View.GONE);
         ((MainActivity) requireActivity()).showLoading();
+        guitarAPI.invalidateMusic(musicId);
         guitarAPI.fetchMusic(musicId);
         guitarAPI.fetchMusicChords(musicId);
     }
